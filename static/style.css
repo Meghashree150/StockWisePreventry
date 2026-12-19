@@ -46,3 +46,20 @@
   .welcome-form{border-radius:22px}
 }
 @media(prefers-reduced-transparency:reduce){.welcome-form{background:#fff;backdrop-filter:none}}
+@media(max-width:800px){
+  .welcome-art{position:relative;width:min(100%,460px);margin:auto;align-items:flex-start;min-height:56px;justify-content:center}
+  .welcome-brand .logo{width:52px;height:52px}
+  .welcome-art .art-illustration{display:block;position:absolute;right:0;top:-9px;width:120px;margin:0;opacity:.9}
+  .welcome{gap:14px;padding:18px}
+}
+@media(max-width:800px) and (max-height:700px){
+  .welcome-form{padding:20px 24px}
+  .welcome-form h1{font-size:29px}
+  .welcome-form>.sub{margin-bottom:13px}
+  .welcome-form .login-kicker{margin-bottom:10px;padding:4px 9px}
+  .welcome-form .fields{gap:8px}
+  .welcome-form .fields label{gap:3px}
+  .welcome-form input,.welcome-form select{min-height:37px;padding:7px 10px}
+  .welcome-form .enter-btn{min-height:40px;padding:9px 12px;margin-top:3px}
+  .welcome-form .demo-note{margin-top:9px;font-size:11px}
+}
