@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#132d29">
+  <title>StockWise Preventry</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body>
+  <section id="welcome" class="welcome">
+    <div class="welcome-art">
+      <div class="welcome-brand"><svg class="logo" viewBox="0 0 48 48" aria-label="Preventry logo"><rect width="48" height="48" rx="15" fill="#d9f18b"/><path d="M11 33V22l7-4v15zm10 0V15l7-4v22zm10 0V20l7-4v17z" fill="#132d29"/></svg><span>Preventry<small>STOCKWISE</small></span></div>
+      <div class="art-copy"><p class="eyebrow">Inventory intelligence</p><h1>Every stock decision, in focus.</h1><p>Track sales, plan replenishment and understand your store in one workspace.</p></div>
+      <svg class="art-illustration" viewBox="0 0 460 245" role="img" aria-label="Illustration of inventory boxes and a rising sales chart">
+        <defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#628474"/></pattern></defs>
+        <rect width="460" height="245" rx="24" fill="url(#dots)" opacity=".55"/>
+        <g stroke="#a9c6ad" stroke-width="2" fill="#25473a"><rect x="168" y="27" width="259" height="150" rx="17"/><path d="M189 145h214M189 116h214M189 87h214" opacity=".45"/><path d="m192 133 42-22 36 9 39-44 37 15 51-43" fill="none" stroke="#d9f18b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g stroke="#b9d3a8" stroke-width="2" stroke-linejoin="round"><path d="m22 150 55-27 57 27-55 29z" fill="#d9f18b"/><path d="M22 150v51l57 29v-51z" fill="#94b97b"/><path d="m79 179 55-29v51l-55 29z" fill="#577f5c"/><path d="m50 136 56 28v17l-12 6v-17l-56-27" fill="#e7f4bd"/><path d="m113 174 46-23 47 23-47 25z" fill="#bcd99b"/><path d="M113 174v40l46 23v-38z" fill="#719768"/><path d="m159 199 47-25v40l-47 23z" fill="#426a50"/></g>
+      </svg>
+    </div>
+    <div class="welcome-form-wrap">
+      <form id="entry-form" class="welcome-form">
+        <svg class="logo mobile-logo" viewBox="0 0 48 48" aria-label="Preventry logo"><rect width="48" height="48" rx="15" fill="#d9f18b"/><path d="M11 33V22l7-4v15zm10 0V15l7-4v22zm10 0V20l7-4v17z" fill="#132d29"/></svg>
+        <p class="eyebrow">StockWise Preventry</p>
+        <h1>Welcome to Preventry</h1>
+        <p class="sub">Enter your details to open your demo workspace.</p>
+        <div class="fields">
+          <label>Username<input name="username" placeholder="Enter username" maxlength="60" required autocomplete="username"></label>
+          <label>Email<input name="email" type="email" placeholder="you@example.com" required autocomplete="email"></label>
+          <label>Password<input name="password" type="password" placeholder="Enter a demo password" required autocomplete="off"></label>
+          <label>Role<select name="role"><option value="user">User</option><option value="owner">Shop owner</option><option value="admin">Admin</option></select></label>
+          <button class="btn primary enter-btn" type="submit">Enter workspace <span aria-hidden="true">→</span></button>
+        </div>
+        <p class="demo-note">Demo entry only. Passwords are not verified or saved. Use sample details.</p>
+      </form>
+    </div>
+  </section>
+  <div class="shell" id="workspace" hidden>
+    <aside class="sidebar">
+      <div class="brand"><svg class="logo" viewBox="0 0 48 48" aria-label="Preventry logo"><rect width="48" height="48" rx="15" fill="#d9f18b"/><path d="M11 33V22l7-4v15zm10 0V15l7-4v22zm10 0V20l7-4v17z" fill="#132d29"/></svg><div>StockWise<small>PREVENTRY</small></div></div>
+      <div class="side-label">WORKSPACE</div>
+      <nav id="navigation" aria-label="Workspace navigation"></nav>
+      <div class="side-bottom"><span class="pulse"></span> <span id="session-name">Demo workspace</span><small>Shared demo data</small><button class="signout" id="signout">Exit workspace</button></div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <div class="crumb">Workspace <span>/</span> <strong id="role-name">Shop owner</strong></div>
+        <div class="top-actions"><label class="role-control">View as
+          <select id="role">
+            <option value="owner">Shop owner</option>
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+          </select>
+        </label><button class="btn exit-top" id="exit-top">Exit</button></div>
+      </header>
+      <div id="content" class="content"><p>Loading workspace…</p></div>
+    </main>
+  </div>
+  <dialog id="dialog"><div id="dialog-content"></div></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
