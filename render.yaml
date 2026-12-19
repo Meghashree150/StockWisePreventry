@@ -3,6 +3,6 @@ services:
     name: stockwise-preventry
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install -r requirements.txt && python -m unittest -v
     startCommand: waitress-serve --listen=0.0.0.0:$PORT app:app
     healthCheckPath: /health

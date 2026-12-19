@@ -62,6 +62,26 @@ class StockWiseTests(unittest.TestCase):
         self.assertEqual(self.client.post("/api/restock", json={
             "product_id": 1, "quantity": -1, "cost": 2}).status_code, 400)
 
+    def test_chart_periods(self):
+        for days in (7, 14, 30):
+            data = self.client.get(f"/api/dashboard?days={days}").get_json()
+            self.assertEqual(len(data["chart"]), days)
+            self.assertIn("units", data["chart"][0])
+
+    def test_edit_count_and_receipt_snapshot(self):
+        fields = {"name": "Test Monitor", "category": "Computing", "cost": "80",
+                  "price": "120", "stock": 5, "lead_days": 3, "buffer": 2}
+        pid = self.client.post("/api/products", json=fields).get_json()["id"]
+        bill = self.client.post("/api/checkout", json={
+            "lines": [{"product_id": pid, "quantity": 1}]}).get_json()
+        fields["name"] = "Updated Monitor"
+        self.assertEqual(self.client.post(f"/api/products/{pid}/update", json=fields).status_code, 200)
+        self.assertEqual(self.client.post(f"/api/products/{pid}/count", json={"stock": 3}).status_code, 200)
+        receipt = self.client.get(f'/api/bills/{bill["id"]}').get_json()
+        self.assertEqual(receipt["lines"][0]["name"], "Test Monitor")
+        updated = next(p for p in self.client.get("/api/dashboard").get_json()["products"] if p["id"] == pid)
+        self.assertEqual(updated["stock"], 3)
+
 
 if __name__ == "__main__":
     unittest.main()

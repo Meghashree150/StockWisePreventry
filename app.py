@@ -12,6 +12,45 @@ from flask import Flask, jsonify, render_template, request
 app = Flask(__name__)
 DB = Path(os.environ.get("STOCKWISE_DB", str(Path(__file__).with_name("stockwise.sqlite3"))))
 
+ELECTRONICS = [
+    ("Wireless Earbuds", "Audio", 1800, 3499, 12, 4, 4),
+    ("USB-C Charger 65W", "Power", 1450, 2499, 28, 5, 3),
+    ("Mechanical Keyboard", "Peripherals", 3600, 5999, 8, 2, 2),
+    ("Wireless Mouse", "Peripherals", 1200, 2199, 42, 3, 3),
+    ("Portable SSD 1TB", "Storage", 5400, 8499, 35, 5, 3),
+    ("USB-C Hub", "Accessories", 2100, 3899, 19, 4, 3),
+    ("HD Webcam", "Computing", 2800, 4750, 16, 2, 2),
+    ("Bluetooth Speaker", "Audio", 3900, 6499, 48, 4, 3),
+]
+LEGACY_NAMES = ["Oat Milk", "Arabica Coffee", "Sourdough Loaf", "Greek Yogurt",
+                "Green Tea", "Granola Mix", "Blueberries", "Dark Chocolate"]
+
+
+def migrate_catalog(db):
+    """Replace untouched sample catalog entries while preserving real records."""
+    if db.execute("SELECT 1 FROM settings WHERE key='electronics_catalog'").fetchone():
+        return
+    originals = [db.execute("SELECT * FROM products WHERE id=?", (i,)).fetchone()
+                 for i in range(1, 9)]
+    untouched = (all(p and p["name"] == name for p, name in zip(originals, LEGACY_NAMES))
+                 and not db.execute("SELECT 1 FROM sales WHERE customer != 'Demo customer' LIMIT 1").fetchone()
+                 and not db.execute("SELECT 1 FROM movements WHERE kind NOT IN ('Opening stock') LIMIT 1").fetchone())
+    if untouched:
+        for i, p in enumerate(ELECTRONICS, 1):
+            db.execute("UPDATE products SET name=?,category=?,cost=?,price=?,stock=?,lead_days=?,buffer=? WHERE id=?",
+                       (*p, i))
+            db.execute("UPDATE movements SET quantity=? WHERE product_id=? AND kind='Opening stock'", (p[4], i))
+            db.execute("UPDATE sale_lines SET unit_cost=?,unit_price=? WHERE product_id=?", (p[2], p[3], i))
+            db.execute("UPDATE sale_lines SET product_name=? WHERE product_id=?", (p[0], i))
+        db.execute("""UPDATE sales SET
+          total=(SELECT COALESCE(SUM(quantity*unit_price),0) FROM sale_lines WHERE sale_id=sales.id),
+          cost=(SELECT COALESCE(SUM(quantity*unit_cost),0) FROM sale_lines WHERE sale_id=sales.id)
+          WHERE customer='Demo customer'""")
+    elif any(p and p["name"] == name for p, name in zip(originals, LEGACY_NAMES)):
+        for p in ELECTRONICS:
+            db.execute("INSERT INTO products(name,category,cost,price,stock,lead_days,buffer) VALUES (?,?,?,?,?,?,?)", p)
+    db.execute("INSERT INTO settings VALUES ('electronics_catalog','1')")
+
 
 @contextmanager
 def database():
@@ -48,18 +87,14 @@ def initialize():
           quantity INTEGER NOT NULL, kind TEXT NOT NULL, day TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         """)
+        if "product_name" not in {r["name"] for r in db.execute("PRAGMA table_info(sale_lines)")}:
+            db.execute("ALTER TABLE sale_lines ADD COLUMN product_name TEXT")
+        db.execute("""UPDATE sale_lines SET product_name=(SELECT name FROM products WHERE id=product_id)
+          WHERE product_name IS NULL""")
         if db.execute("SELECT 1 FROM settings WHERE key='seeded'").fetchone():
+            migrate_catalog(db)
             return
-        products = [
-            ("Oat Milk", "Beverages", 210, 349, 12, 4, 4),
-            ("Arabica Coffee", "Pantry", 650, 999, 28, 5, 3),
-            ("Sourdough Loaf", "Bakery", 320, 550, 8, 2, 2),
-            ("Greek Yogurt", "Dairy", 180, 299, 42, 3, 3),
-            ("Green Tea", "Beverages", 240, 425, 35, 5, 3),
-            ("Granola Mix", "Pantry", 390, 649, 19, 4, 3),
-            ("Blueberries", "Produce", 280, 475, 16, 2, 2),
-            ("Dark Chocolate", "Pantry", 190, 349, 48, 4, 3),
-        ]
+        products = ELECTRONICS
         db.executemany("INSERT INTO products(name,category,cost,price,stock,lead_days,buffer) VALUES (?,?,?,?,?,?,?)", products)
         # Synthetic historical bills give the forecast and trend panels a useful starting point.
         for ago in range(20, -1, -1):
@@ -71,12 +106,13 @@ def initialize():
                     quantity += 3
                 sale = db.execute("INSERT INTO sales(day,customer,total,cost) VALUES (?,?,?,?)",
                                   (day, "Demo customer", quantity * price, quantity * cost)).lastrowid
-                db.execute("INSERT INTO sale_lines(sale_id,product_id,quantity,unit_price,unit_cost) VALUES (?,?,?,?,?)",
-                           (sale, index, quantity, price, cost))
+                db.execute("INSERT INTO sale_lines(sale_id,product_id,quantity,unit_price,unit_cost,product_name) VALUES (?,?,?,?,?,?)",
+                           (sale, index, quantity, price, cost, product[0]))
         for index, product in enumerate(products, 1):
             db.execute("INSERT INTO movements(product_id,quantity,kind,day) VALUES (?,?,?,?)",
                        (index, product[4], "Opening stock", date.today().isoformat()))
         db.execute("INSERT INTO settings VALUES ('seeded','1')")
+        db.execute("INSERT INTO settings VALUES ('electronics_catalog','1')")
 
 
 def money(value):
@@ -129,6 +165,11 @@ def health():
 @app.get("/api/dashboard")
 def dashboard():
     today = date.today()
+    try:
+        days = int(request.args.get("days", 7))
+    except ValueError:
+        days = 7
+    days = days if days in (7, 14, 30) else 7
     start = (today - timedelta(days=6)).isoformat()
     prior = (today - timedelta(days=13)).isoformat()
     with database() as db:
@@ -144,15 +185,53 @@ def dashboard():
         for product in products:
             product.update(forecast(product, *counts.get(product["id"], (0, 0))))
         chart = []
-        for offset in range(6, -1, -1):
+        for offset in range(days - 1, -1, -1):
             day = (today - timedelta(days=offset)).isoformat()
             row = db.execute("SELECT COALESCE(SUM(total),0), COALESCE(SUM(cost),0), COUNT(*) FROM sales WHERE day=?", (day,)).fetchone()
-            chart.append({"day": day, "revenue": row[0], "cost": row[1], "bills": row[2]})
+            units = db.execute("""SELECT COALESCE(SUM(l.quantity),0) FROM sale_lines l
+              JOIN sales s ON s.id=l.sale_id WHERE s.day=?""", (day,)).fetchone()[0]
+            chart.append({"day": day, "revenue": row[0], "cost": row[1], "bills": row[2], "units": units})
         bills = [dict(r) for r in db.execute("SELECT * FROM sales ORDER BY id DESC LIMIT 30")]
         movements = [dict(r) for r in db.execute("""SELECT m.*, p.name FROM movements m
           JOIN products p ON p.id=m.product_id ORDER BY m.id DESC LIMIT 20""")]
         return jsonify(products=products, chart=chart, bills=bills, movements=movements,
-                       today=today.isoformat())
+                       today=today.isoformat(), days=days)
+
+
+@app.post("/api/products/<int:product_id>/update")
+def update_product(product_id):
+    data = request.get_json(silent=True) or {}
+    try:
+        name, category = label(data.get("name")), label(data.get("category"), 40)
+        cost, price = money(data.get("cost")), money(data.get("price"))
+        lead, buffer = integer(data.get("lead_days"), 1, 365), integer(data.get("buffer"), 0, 365)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    with database() as db:
+        result = db.execute("""UPDATE products SET name=?,category=?,cost=?,price=?,lead_days=?,buffer=?
+          WHERE id=?""", (name, category, cost, price, lead, buffer, product_id))
+        if not result.rowcount:
+            return jsonify(error="Product not found."), 404
+    return jsonify(ok=True)
+
+
+@app.post("/api/products/<int:product_id>/count")
+def count_stock(product_id):
+    data = request.get_json(silent=True) or {}
+    try:
+        count = integer(data.get("stock"), 0, 1000000)
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        product = db.execute("SELECT stock FROM products WHERE id=?", (product_id,)).fetchone()
+        if not product:
+            return jsonify(error="Product not found."), 404
+        difference = count - product["stock"]
+        db.execute("UPDATE products SET stock=? WHERE id=?", (count, product_id))
+        db.execute("INSERT INTO movements(product_id,quantity,kind,day) VALUES (?,?,?,?)",
+                   (product_id, difference, "Stock count", date.today().isoformat()))
+    return jsonify(ok=True)
 
 
 @app.post("/api/products")
@@ -227,8 +306,8 @@ def checkout():
                              (day, customer, total, cost)).lastrowid
         receipt = []
         for product, qty in lines:
-            db.execute("INSERT INTO sale_lines(sale_id,product_id,quantity,unit_price,unit_cost) VALUES (?,?,?,?,?)",
-                       (sale_id, product["id"], qty, product["price"], product["cost"]))
+            db.execute("INSERT INTO sale_lines(sale_id,product_id,quantity,unit_price,unit_cost,product_name) VALUES (?,?,?,?,?,?)",
+                       (sale_id, product["id"], qty, product["price"], product["cost"], product["name"]))
             db.execute("UPDATE products SET stock=stock-? WHERE id=?", (qty, product["id"]))
             db.execute("INSERT INTO movements(product_id,quantity,kind,day) VALUES (?,?,?,?)",
                        (product["id"], -qty, "Sale", day))
@@ -242,7 +321,7 @@ def bill_detail(bill_id):
         bill = db.execute("SELECT id,day,customer,total FROM sales WHERE id=?", (bill_id,)).fetchone()
         if not bill:
             return jsonify(error="Bill not found."), 404
-        lines = [dict(r) for r in db.execute("""SELECT p.name, l.quantity, l.unit_price AS price
+        lines = [dict(r) for r in db.execute("""SELECT COALESCE(l.product_name,p.name) AS name, l.quantity, l.unit_price AS price
           FROM sale_lines l JOIN products p ON p.id=l.product_id WHERE l.sale_id=?""", (bill_id,))]
     return jsonify(**dict(bill), lines=lines)
 

@@ -1,14 +1,16 @@
 # StockWise Preventry
 
-A beginner-friendly inventory and billing dashboard that forecasts demand and helps prevent stock shortages. Built with Python, Flask, SQLite, HTML, CSS and JavaScript.
+A beginner-friendly electronics inventory and billing dashboard that forecasts demand and helps prevent stock shortages. Built with Python, Flask, SQLite, HTML, CSS and JavaScript.
 
 ## Explore the three roles
 
 | Role | Workspace |
 | --- | --- |
-| User | Browse products, create a purchase bill and view receipts created in this browser. |
-| Shop owner | View sales and gross profit, add products, restock, record bills and review stock activity. |
-| Admin | Review business totals, product trends, stock health and recent bills. |
+| User | Search and filter electronics, sort by price, save favorites, create bills and view receipts created in this browser. |
+| Shop owner | Review sales and gross profit, add or edit products, restock, reconcile physical counts, record bills and review stock activity. |
+| Admin | Review financial summaries, inventory value, product trends, stock health and recent bills. Export sales and inventory CSV files. |
+
+The sales chart is a line chart with revenue, gross profit and units sold views over 7, 14 or 30 days.
 
 The welcome screen accepts sample username, email and password fields. This is a **shared demonstration**. Passwords and emails are discarded, and the role selector is open to everyone. It has no account verification or private user accounts. Use sample details only. Do not use it for real customer information or business transactions.
 
@@ -26,7 +28,7 @@ Open **http://127.0.0.1:5000**. Enter sample details and choose a role. Press Ct
 
 On macOS or Linux, use `python3 -m venv .venv` and then `.venv/bin/python` for the two commands.
 
-The app creates `stockwise.sqlite3` on first startup and fills it with illustrative products and 21 days of synthetic sales. Stock quantities represent the opening balance after that historical period. To start the demo again, stop the app and remove its database file yourself. This permanently removes its records.
+The app creates `stockwise.sqlite3` on first startup and fills it with illustrative electronics and 21 days of synthetic sales. Stock quantities represent the opening balance after that historical period. An untouched older sample catalog is converted to electronics on startup. Existing records with recorded activity are preserved. To start the demo again, stop the app and remove its database file yourself. This permanently removes its records.
 
 ## How the forecast works
 
